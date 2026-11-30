@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+@property --color-bg {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #0b0a14;
+}
+
+@property --color-surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #181426;
+}
+
+@property --color-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #e8b26b;
+}
+
+@property --color-glow {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #8a63d2;
+}
+
+@property --color-text-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #9a92b2;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--color-bg);
+    color: #f4f4f8;
+    font-family: "Plus Jakarta Sans", "Space Grotesk", system-ui, -apple-system, sans-serif;
+    font-style: normal;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+  }
+
+  * {
+    font-style: normal !important;
+  }
+}
+
+.theme-transition-root {
+  --audio-energy: 0;
+  transition:
+    --color-bg 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    --color-surface 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    --color-accent 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    --color-glow 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    --color-text-muted 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-color-transition {
+  transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Imperceptibly slow ambient drift for backdrop art */
+@keyframes ambientBreath {
+  0% {
+    transform: scale(1.03) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.08) translate3d(-0.6%, -0.4%, 0);
+  }
+  100% {
+    transform: scale(1.03) translate3d(0, 0, 0);
+  }
+}
+
+.ambient-backdrop-motion {
+  animation: ambientBreath 34s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Masked text reveal container */
+.reveal-mask {
+  overflow: hidden;
+  display: block;
+}
+
+.reveal-line {
+  display: block;
+  will-change: transform, opacity;
+}
+
+/* Custom sleek range input for volume & progress accessibility */
+input[type="range"].cl-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].cl-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 9999px;
+}
+
+input[type="range"].cl-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 11px;
+  width: 11px;
+  border-radius: 9999px;
+  background: #ffffff;
+  margin-top: -4px;
+  box-shadow: 0 0 12px var(--color-accent);
+  transition: transform 0.2s ease, box-shadow 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+input[type="range"].cl-range:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
