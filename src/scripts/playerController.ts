@@ -16,24 +16,38 @@ function formatTime(seconds: number): string {
 
 export function initCounterlinePlayer(tracks: Track[]): void {
   const rootEl = document.getElementById('player-root');
+  const centerStageEl = document.getElementById('center-stage');
+  const stageTapSurface = document.getElementById('stage-tap-surface');
   const audioEl = document.getElementById('audio-engine') as HTMLAudioElement | null;
-  const bgVideoEl = document.getElementById('bg-video') as HTMLVideoElement | null;
+  const bgVideoA = document.getElementById('bg-video-a') as HTMLVideoElement | null;
+  const bgVideoB = document.getElementById('bg-video-b') as HTMLVideoElement | null;
   const bgCoverEl = document.getElementById('bg-cover') as HTMLImageElement | null;
   const spectrumCanvas = document.getElementById('audio-spectrum') as HTMLCanvasElement | null;
 
   const trackThumbEl = document.getElementById('track-thumb') as HTMLImageElement | null;
   const trackTitleEl = document.getElementById('track-title');
   const trackAlbumEl = document.getElementById('track-album');
-  const trackBadgeEl = document.getElementById('track-release-badge');
+  const trackCounterEl = document.getElementById('track-counter');
 
-  const selectorTrigger = document.getElementById('track-selector-trigger');
-  const selectorLabel = document.getElementById('selector-current-label');
-  const selectorReleaseType = document.getElementById('selector-current-type');
-  const selectorPopover = document.getElementById('track-selector-popover');
-  const selectorChevron = document.getElementById('selector-chevron');
-  const trackItems = Array.from(
-    document.querySelectorAll<HTMLButtonElement>('[data-track-index]')
-  );
+  // Desktop lateral fade carousel previews
+  const carouselPrevZone = document.getElementById('carousel-prev-zone');
+  const carouselNextZone = document.getElementById('carousel-next-zone');
+  const prevGhostPreview = document.getElementById('prev-ghost-preview');
+  const nextGhostPreview = document.getElementById('next-ghost-preview');
+  const prevGhostCover = document.getElementById('prev-ghost-cover') as HTMLImageElement | null;
+  const nextGhostCover = document.getElementById('next-ghost-cover') as HTMLImageElement | null;
+  const prevGhostTitle = document.getElementById('prev-ghost-title');
+  const nextGhostTitle = document.getElementById('next-ghost-title');
+
+  // Mobile edge glow & large adjacent cover peeks
+  const mobileEdgePrevImg = document.getElementById('mobile-edge-prev-img') as HTMLImageElement | null;
+  const mobileEdgeNextImg = document.getElementById('mobile-edge-next-img') as HTMLImageElement | null;
+  const mobilePrevPeek = document.getElementById('mobile-prev-peek');
+  const mobileNextPeek = document.getElementById('mobile-next-peek');
+  const mobilePrevCover = document.getElementById('mobile-prev-cover') as HTMLImageElement | null;
+  const mobileNextCover = document.getElementById('mobile-next-cover') as HTMLImageElement | null;
+  const mobilePrevTitle = document.getElementById('mobile-prev-title');
+  const mobileNextTitle = document.getElementById('mobile-next-title');
 
   const lyricPrevEl = document.getElementById('lyric-prev');
   const lyricActiveEl = document.getElementById('lyric-active');
@@ -56,14 +70,30 @@ export function initCounterlinePlayer(tracks: Track[]): void {
   const iconVolOff = document.getElementById('icon-vol-off');
   const volumeSlider = document.getElementById('volume-slider') as HTMLInputElement | null;
 
+  // Mobile/Tablet drawers
+  const mobileOverlay = document.getElementById('mobile-drawer-overlay');
+  const mobileConcertsTrigger = document.getElementById('mobile-concerts-trigger');
+  const mobileContactTrigger = document.getElementById('mobile-contact-trigger');
+  const mobileConcertsPanel = document.getElementById('mobile-concerts-panel');
+  const mobileContactPanel = document.getElementById('mobile-contact-panel');
+  const drawerCloseBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-close-drawer]')
+  );
+
   if (!rootEl || !audioEl || !spectrumCanvas || tracks.length === 0) return;
 
   let currentIndex = 0;
   let cues: LyricCue[] = [];
   let lastActiveCueIndex = -2;
   let isScrubbing = false;
-  let isPopoverOpen = false;
   let lastVolume = 0.85;
+  let wheelLockUntil = 0;
+  let ghostPulseTimer: number | null = null;
+
+  // Dual-video multi-loop crossfade state
+  let activeLoops: string[] = [];
+  let loopIndex = 0;
+  let activeVideoSlot: 'a' | 'b' = 'a';
 
   audioEl.volume = lastVolume;
   if (volumeSlider) {
@@ -74,7 +104,7 @@ export function initCounterlinePlayer(tracks: Track[]): void {
   const visualizer = new AudioVisualizer(audioEl, spectrumCanvas, rootEl);
   visualizer.init();
 
-  const magneticTargets = [btnPrev, btnPlayPause, btnNext, selectorTrigger].filter(
+  const magneticTargets = [btnPrev, btnPlayPause, btnNext].filter(
     (el): el is HTMLElement => Boolean(el)
   );
   initMagneticButtons(magneticTargets, 0.28);
@@ -102,19 +132,121 @@ export function initCounterlinePlayer(tracks: Track[]): void {
     }
   }
 
-  function setPopoverOpen(open: boolean): void {
-    isPopoverOpen = open;
-    if (!selectorPopover || !selectorTrigger) return;
-    selectorTrigger.setAttribute('aria-expanded', String(open));
-    selectorPopover.classList.toggle('pointer-events-none', !open);
-    selectorPopover.classList.toggle('opacity-0', !open);
-    selectorPopover.classList.toggle('translate-y-2', !open);
-    selectorPopover.classList.toggle('opacity-100', open);
-    selectorPopover.classList.toggle('translate-y-0', open);
-    if (selectorChevron) {
-      selectorChevron.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
+  function updateLateralGhostPreviews(index: number, pulse = false): void {
+    const prevIdx = (index - 1 + tracks.length) % tracks.length;
+    const nextIdx = (index + 1) % tracks.length;
+    const prevTrack = tracks[prevIdx];
+    const nextTrack = tracks[nextIdx];
+
+    if (rootEl) {
+      rootEl.style.setProperty('--prev-accent', prevTrack.theme.accent);
+      rootEl.style.setProperty('--prev-glow', prevTrack.theme.glow);
+      rootEl.style.setProperty('--next-accent', nextTrack.theme.accent);
+      rootEl.style.setProperty('--next-glow', nextTrack.theme.glow);
+    }
+
+    if (prevGhostCover) prevGhostCover.src = prevTrack.coverSrc;
+    if (prevGhostTitle) prevGhostTitle.textContent = prevTrack.title;
+    if (nextGhostCover) nextGhostCover.src = nextTrack.coverSrc;
+    if (nextGhostTitle) nextGhostTitle.textContent = nextTrack.title;
+
+    if (mobileEdgePrevImg) mobileEdgePrevImg.src = prevTrack.coverSrc;
+    if (mobileEdgeNextImg) mobileEdgeNextImg.src = nextTrack.coverSrc;
+    if (mobilePrevCover) mobilePrevCover.src = prevTrack.coverSrc;
+    if (mobilePrevTitle) mobilePrevTitle.textContent = prevTrack.title;
+    if (mobileNextCover) mobileNextCover.src = nextTrack.coverSrc;
+    if (mobileNextTitle) mobileNextTitle.textContent = nextTrack.title;
+
+    if (pulse) {
+      if (ghostPulseTimer !== null) window.clearTimeout(ghostPulseTimer);
+      prevGhostPreview?.classList.add('opacity-100');
+      nextGhostPreview?.classList.add('opacity-100');
+      ghostPulseTimer = window.setTimeout(() => {
+        prevGhostPreview?.classList.remove('opacity-100');
+        nextGhostPreview?.classList.remove('opacity-100');
+      }, 1400);
     }
   }
+
+  function getTrackVideoLoops(track: Track): string[] {
+    if (track.videoBgLoops && track.videoBgLoops.length > 0) {
+      return track.videoBgLoops;
+    }
+    return track.videoBgSrc ? [track.videoBgSrc] : [];
+  }
+
+  function clearVideoSlot(videoEl: HTMLVideoElement | null): void {
+    if (!videoEl) return;
+    videoEl.pause();
+    videoEl.removeAttribute('src');
+    videoEl.load();
+    videoEl.classList.remove('opacity-85');
+    videoEl.classList.add('opacity-0');
+  }
+
+  function configureBackdropVisuals(track: Track): void {
+    activeLoops = getTrackVideoLoops(track);
+    loopIndex = 0;
+    activeVideoSlot = 'a';
+
+    if (bgCoverEl) {
+      bgCoverEl.src = track.coverSrc;
+      bgCoverEl.alt = `${track.title} cover art`;
+      bgCoverEl.classList.toggle('opacity-28', activeLoops.length > 0);
+      bgCoverEl.classList.toggle('opacity-70', activeLoops.length === 0);
+    }
+
+    if (activeLoops.length === 0) {
+      clearVideoSlot(bgVideoA);
+      clearVideoSlot(bgVideoB);
+      return;
+    }
+
+    if (bgVideoA) {
+      bgVideoA.loop = activeLoops.length === 1;
+      bgVideoA.src = activeLoops[0];
+      bgVideoA.classList.remove('opacity-0');
+      bgVideoA.classList.add('opacity-85');
+      void bgVideoA.play().catch(() => {});
+    }
+
+    if (bgVideoB) {
+      clearVideoSlot(bgVideoB);
+      if (activeLoops.length > 1) {
+        bgVideoB.loop = false;
+        bgVideoB.src = activeLoops[1];
+      }
+    }
+  }
+
+  function advanceMultiLoop(finishedSlot: 'a' | 'b'): void {
+    if (activeLoops.length <= 1 || finishedSlot !== activeVideoSlot) return;
+
+    loopIndex = (loopIndex + 1) % activeLoops.length;
+    const nextSlot: 'a' | 'b' = finishedSlot === 'a' ? 'b' : 'a';
+    const currentVideo = finishedSlot === 'a' ? bgVideoA : bgVideoB;
+    const incomingVideo = nextSlot === 'a' ? bgVideoA : bgVideoB;
+
+    if (!incomingVideo) return;
+
+    const targetSrc = activeLoops[loopIndex];
+    if (incomingVideo.getAttribute('src') !== targetSrc) {
+      incomingVideo.src = targetSrc;
+    }
+    incomingVideo.currentTime = 0;
+    incomingVideo.loop = false;
+    void incomingVideo.play().catch(() => {});
+
+    incomingVideo.classList.remove('opacity-0');
+    incomingVideo.classList.add('opacity-85');
+    currentVideo?.classList.remove('opacity-85');
+    currentVideo?.classList.add('opacity-0');
+
+    activeVideoSlot = nextSlot;
+  }
+
+  bgVideoA?.addEventListener('ended', () => advanceMultiLoop('a'));
+  bgVideoB?.addEventListener('ended', () => advanceMultiLoop('b'));
 
   async function loadLyricsForTrack(srtSrc: string): Promise<void> {
     cues = [];
@@ -161,13 +293,14 @@ export function initCounterlinePlayer(tracks: Track[]): void {
     if (activeIndex >= 0) {
       lyricActiveEl.textContent = cues[activeIndex].text;
       lyricActiveEl.style.color = '#ffffff';
-      lyricActiveEl.style.textShadow = '0 0 28px var(--color-glow)';
+      lyricActiveEl.style.textShadow =
+        '0 2px 20px rgba(0,0,0,0.95), 0 0 28px var(--color-glow)';
       revealActiveLyric(lyricActiveEl);
     } else {
       const hasStarted = currentTime > 0.25 || (audioEl ? !audioEl.paused : false);
-      lyricActiveEl.textContent = hasStarted ? '• • •' : 'Press Play to begin';
+      lyricActiveEl.textContent = hasStarted ? '•  •  •' : 'Tap anywhere to play';
       lyricActiveEl.style.color = 'var(--color-text-muted)';
-      lyricActiveEl.style.textShadow = 'none';
+      lyricActiveEl.style.textShadow = '0 2px 14px rgba(0,0,0,0.85)';
       if (forceReveal) revealActiveLyric(lyricActiveEl);
     }
   }
@@ -183,67 +316,31 @@ export function initCounterlinePlayer(tracks: Track[]): void {
     if (timeDurationEl) timeDurationEl.textContent = formatTime(safeDuration);
   }
 
-  async function selectTrack(index: number, autoPlay = false): Promise<void> {
+  async function selectTrack(
+    index: number,
+    autoPlay = false,
+    pulseGhosts = true
+  ): Promise<void> {
     const normalized = (index + tracks.length) % tracks.length;
     currentIndex = normalized;
     const track = tracks[normalized];
 
     applyTheme(track);
+    configureBackdropVisuals(track);
+    updateLateralGhostPreviews(normalized, pulseGhosts);
 
-    // Update selector state
-    if (selectorLabel) selectorLabel.textContent = track.title;
-    if (selectorReleaseType) {
-      selectorReleaseType.textContent =
-        track.releaseType === 'single' ? 'Single' : 'Album';
-    }
-
-    for (const item of trackItems) {
-      const idx = Number(item.dataset.trackIndex);
-      const isSelected = idx === normalized;
-      item.classList.toggle('bg-white/10', isSelected);
-      item.classList.toggle('border-[color:var(--color-accent)]/50', isSelected);
-      item.classList.toggle('border-transparent', !isSelected);
-      const dot = item.querySelector('[data-active-dot]');
-      if (dot) dot.classList.toggle('opacity-100', isSelected);
-      if (dot) dot.classList.toggle('opacity-0', !isSelected);
-    }
-
-    // Update visual backdrop (cover + optional silent video loop)
-    if (bgCoverEl) {
-      bgCoverEl.src = track.coverSrc;
-      bgCoverEl.alt = `${track.title} cover art`;
-    }
-
-    if (bgVideoEl) {
-      if (track.videoBgSrc) {
-        bgVideoEl.src = track.videoBgSrc;
-        bgVideoEl.classList.remove('opacity-0');
-        bgVideoEl.classList.add('opacity-65');
-        void bgVideoEl.play().catch(() => {
-          // Autoplay silently ignored if browser pauses hidden video
-        });
-      } else {
-        bgVideoEl.pause();
-        bgVideoEl.removeAttribute('src');
-        bgVideoEl.load();
-        bgVideoEl.classList.add('opacity-0');
-        bgVideoEl.classList.remove('opacity-65');
-      }
-    }
-
-    // Update bottom metadata + GSAP masked text reveal
     if (trackThumbEl) {
       trackThumbEl.src = track.coverSrc;
       trackThumbEl.alt = `${track.title} artwork`;
     }
     if (trackTitleEl) trackTitleEl.textContent = track.title;
     if (trackAlbumEl) {
-      const typeLabel = track.releaseType === 'single' ? 'Single' : 'Album';
-      trackAlbumEl.textContent = `${track.album} · ${typeLabel} · ${track.year}`;
+      trackAlbumEl.textContent = `${track.album} · ${track.year}`;
     }
-    if (trackBadgeEl) {
-      trackBadgeEl.textContent =
-        track.releaseType === 'single' ? 'SINGLE' : 'ALBUM';
+    if (trackCounterEl) {
+      trackCounterEl.textContent = `${String(normalized + 1).padStart(2, '0')} / ${String(
+        tracks.length
+      ).padStart(2, '0')}`;
     }
 
     const revealTargets = [trackTitleEl, trackAlbumEl].filter(
@@ -251,7 +348,6 @@ export function initCounterlinePlayer(tracks: Track[]): void {
     );
     revealTrackMetadata(revealTargets);
 
-    // Load audio & lyrics
     if (audioEl) {
       audioEl.src = track.audioSrc;
       audioEl.currentTime = 0;
@@ -306,48 +402,96 @@ export function initCounterlinePlayer(tracks: Track[]): void {
     }
   }
 
-  // Event bindings
+  function switchTrackStep(delta: number): void {
+    const shouldPlay = audioEl ? !audioEl.paused : false;
+    void selectTrack(currentIndex + delta, shouldPlay, true);
+  }
+
+  // Transport & lateral fade carousel clicks
   btnPlayPause?.addEventListener('click', () => {
     void togglePlayPause();
   });
-
-  btnPrev?.addEventListener('click', () => {
-    const shouldPlay = audioEl ? !audioEl.paused : false;
-    void selectTrack(currentIndex - 1, shouldPlay);
-  });
-
-  btnNext?.addEventListener('click', () => {
-    const shouldPlay = audioEl ? !audioEl.paused : false;
-    void selectTrack(currentIndex + 1, shouldPlay);
-  });
-
-  selectorTrigger?.addEventListener('click', (e) => {
+  btnPrev?.addEventListener('click', () => switchTrackStep(-1));
+  btnNext?.addEventListener('click', () => switchTrackStep(1));
+  carouselPrevZone?.addEventListener('click', (e) => {
     e.stopPropagation();
-    setPopoverOpen(!isPopoverOpen);
+    switchTrackStep(-1);
+  });
+  carouselNextZone?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    switchTrackStep(1);
+  });
+  mobilePrevPeek?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    switchTrackStep(-1);
+  });
+  mobileNextPeek?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    switchTrackStep(1);
   });
 
-  document.addEventListener('click', (e) => {
-    if (!isPopoverOpen) return;
-    const target = e.target as Node;
-    if (
-      selectorPopover &&
-      !selectorPopover.contains(target) &&
-      selectorTrigger &&
-      !selectorTrigger.contains(target)
-    ) {
-      setPopoverOpen(false);
-    }
+  // Tap / Click anywhere on the center stage surface (non-swipe) toggles Play/Pause
+  let stagePointerDownX = 0;
+  let stagePointerDownY = 0;
+
+  stageTapSurface?.addEventListener('pointerdown', (e) => {
+    stagePointerDownX = e.clientX;
+    stagePointerDownY = e.clientY;
   });
 
-  for (const item of trackItems) {
-    item.addEventListener('click', () => {
-      const idx = Number(item.dataset.trackIndex ?? 0);
-      setPopoverOpen(false);
-      void selectTrack(idx, true);
-    });
-  }
+  stageTapSurface?.addEventListener('pointerup', (e) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, a, input, [role="slider"]')) return;
 
-  // Progress rail scrubbing (mouse + touch via Pointer Events)
+    const dx = Math.abs(e.clientX - stagePointerDownX);
+    const dy = Math.abs(e.clientY - stagePointerDownY);
+    if (dx > 12 || dy > 12) return;
+
+    void togglePlayPause();
+  });
+
+  // Horizontal wheel / trackpad gesture on center stage
+  centerStageEl?.addEventListener(
+    'wheel',
+    (e) => {
+      if (Math.abs(e.deltaX) > 28 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+        const now = Date.now();
+        if (now < wheelLockUntil) return;
+        wheelLockUntil = now + 700;
+        switchTrackStep(e.deltaX > 0 ? 1 : -1);
+      }
+    },
+    { passive: true }
+  );
+
+  // Touch horizontal swipe on center stage
+  let touchStartX = 0;
+  let touchStartY = 0;
+
+  centerStageEl?.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    },
+    { passive: true }
+  );
+
+  centerStageEl?.addEventListener(
+    'touchend',
+    (e) => {
+      if (e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        switchTrackStep(dx < 0 ? 1 : -1);
+      }
+    },
+    { passive: true }
+  );
+
+  // Progress rail scrubbing
   progressRail?.addEventListener('pointerdown', (e) => {
     isScrubbing = true;
     progressRail.setPointerCapture(e.pointerId);
@@ -383,7 +527,7 @@ export function initCounterlinePlayer(tracks: Track[]): void {
   audioEl.addEventListener('pause', () => setPlayIconState(false));
   audioEl.addEventListener('ended', () => {
     setPlayIconState(false);
-    void selectTrack(currentIndex + 1, true);
+    void selectTrack(currentIndex + 1, true, true);
   });
 
   // Volume & mute
@@ -418,6 +562,30 @@ export function initCounterlinePlayer(tracks: Track[]): void {
     updateMuteIcons(audioEl.muted, val);
   });
 
+  // Mobile translucent drawers
+  function openDrawer(kind: 'concerts' | 'contact'): void {
+    if (!mobileOverlay || !mobileConcertsPanel || !mobileContactPanel) return;
+    mobileConcertsPanel.classList.toggle('hidden', kind !== 'concerts');
+    mobileContactPanel.classList.toggle('hidden', kind !== 'contact');
+    mobileOverlay.classList.remove('pointer-events-none', 'opacity-0');
+    mobileOverlay.classList.add('opacity-100');
+  }
+
+  function closeDrawers(): void {
+    if (!mobileOverlay) return;
+    mobileOverlay.classList.add('pointer-events-none', 'opacity-0');
+    mobileOverlay.classList.remove('opacity-100');
+  }
+
+  mobileConcertsTrigger?.addEventListener('click', () => openDrawer('concerts'));
+  mobileContactTrigger?.addEventListener('click', () => openDrawer('contact'));
+  for (const btn of drawerCloseBtns) {
+    btn.addEventListener('click', closeDrawers);
+  }
+  mobileOverlay?.addEventListener('click', (e) => {
+    if (e.target === mobileOverlay) closeDrawers();
+  });
+
   // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
     if (e.target instanceof HTMLInputElement) return;
@@ -430,11 +598,11 @@ export function initCounterlinePlayer(tracks: Track[]): void {
       audioEl.currentTime = Math.max(0, audioEl.currentTime - 5);
     } else if (e.key.toLowerCase() === 'm') {
       btnMute?.click();
-    } else if (e.key === 'Escape' && isPopoverOpen) {
-      setPopoverOpen(false);
+    } else if (e.key === 'Escape') {
+      closeDrawers();
     }
   });
 
-  // Initialize first track cleanly
-  void selectTrack(0, false);
+  // Initialize first track cleanly without pulsing ghosts on load
+  void selectTrack(0, false, false);
 }

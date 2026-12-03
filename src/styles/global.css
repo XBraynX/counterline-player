@@ -1,27 +1,35 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "CounterlineDisplay";
+  src: url("/media/font/Cinzel/Cinzel-VariableFont_wght.ttf") format("truetype");
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @property --color-bg {
   syntax: "<color>";
   inherits: true;
-  initial-value: #0b0a14;
+  initial-value: #07060d;
 }
 
 @property --color-surface {
   syntax: "<color>";
   inherits: true;
-  initial-value: #181426;
+  initial-value: #110f1b;
 }
 
 @property --color-accent {
   syntax: "<color>";
   inherits: true;
-  initial-value: #e8b26b;
+  initial-value: #d99b52;
 }
 
 @property --color-glow {
   syntax: "<color>";
   inherits: true;
-  initial-value: #8a63d2;
+  initial-value: #7c52d9;
 }
 
 @property --color-text-muted {
@@ -40,7 +48,7 @@
     overflow: hidden;
     background-color: var(--color-bg);
     color: #f4f4f8;
-    font-family: "Plus Jakarta Sans", "Space Grotesk", system-ui, -apple-system, sans-serif;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     font-style: normal;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -52,8 +60,23 @@
   }
 }
 
+/* Strategic band display typography */
+.font-brand {
+  font-family: "CounterlineDisplay", Georgia, serif;
+  letter-spacing: 0.04em;
+}
+
+/* Technical studio monospace for timecodes and tour dates */
+.font-studio-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
 .theme-transition-root {
   --audio-energy: 0;
+  --prev-accent: #d63447;
+  --prev-glow: #e5a94c;
+  --next-accent: #d63447;
+  --next-glow: #e5a94c;
   transition:
     --color-bg 0.8s cubic-bezier(0.22, 1, 0.36, 1),
     --color-surface 0.8s cubic-bezier(0.22, 1, 0.36, 1),
@@ -67,16 +90,94 @@
   transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Imperceptibly slow ambient drift for backdrop art */
+/* Horizontal gradient mask for boxless carousel previews & stage edges */
+.fade-mask-x {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 16%,
+    black 84%,
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 16%,
+    black 84%,
+    transparent
+  );
+}
+
+/* Mobile screen-edge ambient cover bleed masks */
+.edge-bleed-left {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.45) 45%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.45) 45%,
+    transparent 100%
+  );
+}
+
+.edge-bleed-right {
+  -webkit-mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.45) 45%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.45) 45%,
+    transparent 100%
+  );
+}
+
+/* Subtle metallic rack chrome rim for central transport button */
+.chrome-transport-ring {
+  background: radial-gradient(
+    circle at 32% 28%,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(22, 22, 32, 0.88) 58%,
+    rgba(8, 8, 13, 0.96) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--color-accent) 70%, rgba(255, 255, 255, 0.42));
+  box-shadow:
+    0 0 28px color-mix(in srgb, var(--color-glow) 38%, transparent),
+    inset 0 1px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.78);
+}
+
+/* Fine horizontal brushed horizon divider fading at both ends */
+.stage-horizon-line {
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 22%,
+    color-mix(in srgb, var(--color-accent) 45%, rgba(255, 255, 255, 0.32)) 50%,
+    rgba(255, 255, 255, 0.16) 78%,
+    transparent 100%
+  );
+  transition: background 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Imperceptibly slow ambient drift for backdrop artwork */
 @keyframes ambientBreath {
   0% {
-    transform: scale(1.03) translate3d(0, 0, 0);
+    transform: scale(1.02) translate3d(0, 0, 0);
   }
   50% {
-    transform: scale(1.08) translate3d(-0.6%, -0.4%, 0);
+    transform: scale(1.07) translate3d(-0.5%, -0.35%, 0);
   }
   100% {
-    transform: scale(1.03) translate3d(0, 0, 0);
+    transform: scale(1.02) translate3d(0, 0, 0);
   }
 }
 
@@ -96,7 +197,7 @@
   will-change: transform, opacity;
 }
 
-/* Custom sleek range input for volume & progress accessibility */
+/* Custom studio slider for volume */
 input[type="range"].cl-range {
   -webkit-appearance: none;
   appearance: none;
@@ -106,21 +207,23 @@ input[type="range"].cl-range {
 
 input[type="range"].cl-range::-webkit-slider-runnable-track {
   height: 3px;
-  border-radius: 9999px;
+  border-radius: 2px;
 }
 
 input[type="range"].cl-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   height: 11px;
-  width: 11px;
-  border-radius: 9999px;
-  background: #ffffff;
+  width: 6px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #ffffff 0%, #b8bec8 100%);
   margin-top: -4px;
-  box-shadow: 0 0 12px var(--color-accent);
+  box-shadow:
+    0 0 10px var(--color-accent),
+    0 1px 3px rgba(0, 0, 0, 0.8);
   transition: transform 0.2s ease, box-shadow 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 input[type="range"].cl-range:hover::-webkit-slider-thumb {
-  transform: scale(1.2);
+  transform: scaleY(1.2);
 }

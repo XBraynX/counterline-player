@@ -18,6 +18,8 @@ export interface Track {
   audioSrc: string;
   coverSrc: string;
   videoBgSrc?: string;
+  /** Optional sequence of short silent video loops that crossfade seamlessly */
+  videoBgLoops?: string[];
   srtSrc: string;
   theme: TrackTheme;
 }

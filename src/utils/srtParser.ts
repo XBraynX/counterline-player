@@ -47,6 +47,8 @@ export function parseSrt(raw: string): LyricCue[] {
       .slice(timeLineIndex + 1)
       .join('\n')
       .replace(/<[^>]+>/g, '')
+      .replace(/\[[^\]]+\]/g, '')
+      .replace(/[ \t]{2,}/g, ' ')
       .trim();
 
     if (!text) continue;
@@ -64,14 +66,16 @@ export function parseSrt(raw: string): LyricCue[] {
 
 /**
  * Finds the active cue index for a given playback time in seconds.
- * Returns -1 when playback is before the first cue or in an instrumental gap.
+ * When adjacent cues share a boundary timestamp, prefers the incoming cue.
  */
 export function findActiveCueIndex(cues: LyricCue[], currentTime: number): number {
   if (cues.length === 0) return -1;
 
-  for (let i = 0; i < cues.length; i++) {
+  for (let i = cues.length - 1; i >= 0; i--) {
     const cue = cues[i];
-    if (currentTime >= cue.startTime && currentTime <= cue.endTime) {
+    const isLast = i === cues.length - 1;
+    const withinEnd = isLast ? currentTime <= cue.endTime : currentTime < cue.endTime;
+    if (currentTime >= cue.startTime && withinEnd) {
       return i;
     }
   }
@@ -80,8 +84,7 @@ export function findActiveCueIndex(cues: LyricCue[], currentTime: number): numbe
 }
 
 /**
- * Finds the next upcoming cue index when in an instrumental gap,
- * so the karaoke viewport can gently preview what comes next.
+ * Finds the active, previous, and next cue context for karaoke rendering.
  */
 export function findNearestCueContext(
   cues: LyricCue[],
@@ -103,7 +106,7 @@ export function findNearestCueContext(
   // Instrumental gap: locate the last passed cue and the upcoming cue
   let lastPassed = -1;
   for (let i = 0; i < cues.length; i++) {
-    if (cues[i].endTime < currentTime) {
+    if (cues[i].endTime <= currentTime) {
       lastPassed = i;
     } else {
       break;
